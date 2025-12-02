@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yaskawa Assistant</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --color-primary-dark: #0056B9;
+            --color-primary-light: #002E5E;
+            --color-white: #FFFFFF;
+            --color-background: #F4F7FA;
+            --color-text-dark: #1A202C;
+            --color-text-light: #718096;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body { height: 100%; font-family: 'Inter', sans-serif; background-color: var(--color-background); }
+        body { display: flex; flex-direction: column; overflow: hidden; }
+
+        /* --- HEADER --- */
+        header {
+            position: relative; 
+            background-color: var(--color-primary-dark);
+            color: var(--color-white);
+            padding: 1rem 1.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            z-index: 10;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 60px; 
+        }
+        
+        header h1 { 
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%); 
+            font-size: 1.25rem; 
+            font-weight: 600; 
+            margin: 0;
+            white-space: nowrap;
+        }
+        
+        /* Folder Dropdown */
+        .folder-selector {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            z-index: 20;
+        }
+        
+        .folder-selector label {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.9);
+        }
+        
+        #folder-dropdown {
+            background: rgba(255, 255, 255, 0.95);
+            color: var(--color-primary-dark);
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            min-width: 150px;
+            transition: all 0.2s;
+        }
+        
+        #folder-dropdown:hover {
+            background: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        #folder-dropdown:focus {
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.3);
+        }
+        
+        /* Info Button */
+        .info-btn {
+            background: rgba(255, 255, 255, 0.15);
+            border: none;
+            color: white;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+            z-index: 20;
+        }
+        .info-btn:hover { background: rgba(255, 255, 255, 0.3); }
+        .info-btn svg { width: 20px; height: 20px; }
+
+        /* --- CHAT WINDOW --- */
+        #chat-window {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            scroll-behavior: smooth;
+            position: relative;
+        }
+        
+        #chat-window::before {
+            content: '';
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 600px;
+            height: 600px;
+            background-image: url('/assets/logo.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            opacity: 0.5;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Message Bubbles */
+        .message {
+            display: flex;
+            flex-direction: column;
+            max-width: 85%;
+            animation: fadeIn 0.3s ease-out;
+            position: relative;
+            z-index: 1;
+        }
+        .message-inner { padding: 1rem 1.25rem; border-radius: 12px; font-size: 0.95rem; }
+
+        .message.user { align-self: flex-end; align-items: flex-end; }
+        .message.user .message-inner {
+            background-color: var(--color-primary-dark);
+            color: var(--color-white);
+            border-radius: 12px 12px 0 12px;
+        }
+
+        .message.bot { align-self: flex-start; align-items: flex-start; }
+        .message.bot .message-inner {
+            background-color: var(--color-white);
+            color: var(--color-text-dark);
+            border: 1px solid #E2E8F0;
+            border-radius: 12px 12px 12px 0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        
+        .message.bot strong { color: var(--color-primary-dark); display: block; margin-top: 1rem; margin-bottom: 0.25rem; }
+        .message.bot strong:first-child { margin-top: 0; }
+        .message.bot p { line-height: 1.6; margin-bottom: 0.5rem; white-space: pre-wrap; }
+
+        /* --- METRICS BADGE & CONTEXT TAG --- */
+        .meta-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+        }
+
+        .context-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            background-color: #E2E8F0;
+            color: #4A5568;
+            text-transform: uppercase;
+            letter-spacing: 0.02em;
+        }
+
+        .quality-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 2px 10px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: help;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        
+        .badge-high { background-color: #C6F6D5; color: #22543D; border: 1px solid #9AE6B4; }
+        .badge-med  { background-color: #FEEBC8; color: #744210; border: 1px solid #FBD38D; }
+        .badge-low  { background-color: #FED7D7; color: #822727; border: 1px solid #FEB2B2; }
+
+        /* --- SUGGESTION CHIPS --- */
+        .suggestions-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+            padding-top: 8px;
+            border-top: 1px solid #E2E8F0;
+        }
+
+        .suggestion-label {
+            font-size: 0.75rem;
+            color: #718096;
+            width: 100%;
+            margin-bottom: 4px;
+            font-weight: 600;
+        }
+
+        .suggestion-chip {
+            background-color: #EBF8FF;
+            color: #2B6CB0;
+            border: 1px solid #BEE3F8;
+            padding: 6px 12px;
+            border-radius: 16px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .suggestion-chip:hover {
+            background-color: #3182CE;
+            color: white;
+            border-color: #2B6CB0;
+            transform: translateY(-1px);
+        }
+
+        .suggestion-chip svg {
+            display: inline-block;
+            vertical-align: middle;
+            margin-right: 4px;
+            width: 14px;
+            height: 14px;
+        }
+
+        /* --- MODAL (POPUP) STYLES --- */
+        .modal {
+            display: none; 
+            position: fixed; 
+            z-index: 100; 
+            left: 0;
+            top: 0;
+            width: 100%; 
+            height: 100%; 
+            background-color: rgba(0,0,0,0.5); 
+            backdrop-filter: blur(2px);
+            animation: fadeIn 0.2s;
+        }
+
+        .modal-content {
+            background-color: #fefefe;
+            margin: 10% auto; 
+            padding: 2rem;
+            border: 1px solid #888;
+            width: 90%;
+            max-width: 500px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            position: relative;
+        }
+
+        .close-modal {
+            position: absolute;
+            top: 1rem;
+            right: 1.5rem;
+            color: #aaa;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .close-modal:hover { color: #000; }
+
+        .metric-explain {
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 1rem;
+        }
+        .metric-explain:last-child { border-bottom: none; }
+        .metric-title { font-weight: 700; color: var(--color-primary-dark); margin-bottom: 0.25rem; display: block;}
+        .metric-desc { font-size: 0.9rem; color: var(--color-text-light); line-height: 1.5; }
+
+        /* Sources Section */
+        .sources-container {
+            margin-top: 1rem;
+            padding-top: 0.75rem;
+            border-top: 1px dashed #CBD5E0;
+            font-size: 0.85rem;
+        }
+        .source-header { font-weight: 700; color: var(--color-primary-light); margin-bottom: 0.5rem; }
+        .source-item { 
+            display: flex; 
+            gap: 8px; 
+            color: var(--color-text-light); 
+            margin-bottom: 6px;
+            align-items: center;
+        }
+        .source-link {
+            color: var(--color-primary-dark);
+            text-decoration: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .source-link:hover { color: var(--color-primary-light); text-decoration: underline; }
+        .source-link svg { width: 14px; height: 14px; }
+        
+        .source-folder-tag {
+            background: #EDF2F7;
+            color: #4A5568;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        /* Input Area */
+        #chat-form-container {
+            background-color: var(--color-white);
+            border-top: 1px solid #E2E8F0;
+            padding: 1.5rem;
+            position: relative;
+            z-index: 1;
+        }
+        #chat-form { display: flex; gap: 0.75rem; }
+        #chat-input {
+            flex-grow: 1;
+            border: 1px solid #CBD5E0;
+            border-radius: 8px;
+            padding: 0.75rem 1rem;
+            font-size: 1rem;
+            font-family: 'Inter', sans-serif;
+        }
+        #chat-input:focus { outline: none; border-color: var(--color-primary-light); box-shadow: 0 0 0 3px rgba(0, 86, 185, 0.1); }
+        #send-button {
+            border: none;
+            background-color: var(--color-primary-light);
+            color: white;
+            padding: 0 1.5rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        #send-button:hover { background-color: var(--color-primary-dark); }
+        #send-button:disabled { background-color: #CBD5E0; cursor: not-allowed; }
+        #send-button svg { width: 20px; height: 20px; }
+
+        /* Loading Dots */
+        .typing-indicator { display: flex; gap: 4px; padding: 4px 0; }
+        .dot { width: 6px; height: 6px; background: #718096; border-radius: 50%; animation: bounce 1.4s infinite ease-in-out both; }
+        .dot:nth-child(1) { animation-delay: -0.32s; }
+        .dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes bounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        /* Error State */
+        .message.error .message-inner { background-color: #FFF5F5; color: #C53030; border-color: #FEB2B2; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="folder-selector">
+            <label for="folder-dropdown">System:</label>
+            <select id="folder-dropdown">
+                <option value="all">All Systems</option>
+                </select>
+        </div>
+        <h1>Yaskawa Assistant</h1>
+        <button id="info-btn" class="info-btn" title="How metrics work">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+        </button>
+    </header>
+
+    <div id="chat-window">
+        <div class="message bot">
+            <div class="message-inner">
+                <p>Hello! I can assist you with technical questions on YASKAWA products!</p>
+                <p>💡 <strong>Tip:</strong> Select a specific system from the dropdown above to get more targeted answers.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="chat-form-container">
+        <form id="chat-form">
+            <input type="text" id="chat-input" placeholder="e.g., How do I calibrate the absolute encoder?" autocomplete="off" required>
+            <button type="submit" id="send-button">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                    <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
+                </svg>
+            </button>
+        </form>
+    </div>
+
+    <div id="info-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal">&times;</span>
+            <h2 style="margin-bottom: 1.5rem; color: #1A202C;">Understanding Confidence</h2>
+            
+            <div class="metric-explain">
+                <span class="metric-title">🛡️ Faithfulness (40% Weight)</span>
+                <p class="metric-desc">Did the AI strictly adhere to the retrieved text? We compare the answer to the most relevant page found. If this is high, the AI is quoting the manual correctly.</p>
+            </div>
+
+            <div class="metric-explain">
+                <span class="metric-title">🎯 Relevance (40% Weight)</span>
+                <p class="metric-desc">Did the AI answer your specific question? High faithfulness with low relevance means the AI quoted the manual correctly, but for the wrong topic.</p>
+            </div>
+
+            <div class="metric-explain">
+                <span class="metric-title">🔎 Retrieval (20% Weight)</span>
+                <p class="metric-desc">Did the database find a highly relevant page? If this is low, the information likely does not exist in your uploaded manuals.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const chatWindow = document.getElementById('chat-window');
+        const chatForm = document.getElementById('chat-form');
+        const chatInput = document.getElementById('chat-input');
+        const sendButton = document.getElementById('send-button');
+        const folderDropdown = document.getElementById('folder-dropdown');
+        
+        // Modal Elements
+        const modal = document.getElementById("info-modal");
+        const btn = document.getElementById("info-btn");
+        const span = document.getElementsByClassName("close-modal")[0];
+
+        // Modal Logic
+        btn.onclick = function() { modal.style.display = "block"; }
+        span.onclick = function() { modal.style.display = "none"; }
+        window.onclick = function(event) {
+            if (event.target == modal) { modal.style.display = "none"; }
+        }
+
+        // Load available folders on page load
+        async function loadFolders() {
+            try {
+                const response = await fetch('http://127.0.0.1:5000/get-folders');
+                const data = await response.json();
+                
+                if (data.folders && data.folders.length > 0) {
+                    data.folders.forEach(folder => {
+                        const option = document.createElement('option');
+                        option.value = folder;
+                        option.textContent = folder;
+                        folderDropdown.appendChild(option);
+                    });
+                }
+            } catch (error) {
+                console.error('Could not load folders:', error);
+            }
+        }
+
+        loadFolders();
+
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const query = chatInput.value.trim();
+            if (!query) return;
+
+            const selectedFolder = folderDropdown.value;
+
+            addMessage(query, 'user');
+            chatInput.value = '';
+            setInputState(false);
+
+            const loadingId = addMessage(null, 'bot', true);
+
+            try {
+                const response = await fetch('http://127.0.0.1:5000/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        query: query,
+                        folder: selectedFolder 
+                    })
+                });
+
+                if (!response.ok) throw new Error("Backend connection failed");
+                const data = await response.json();
+
+                document.getElementById(loadingId).remove();
+                addBotResponse(data);
+
+            } catch (error) {
+                document.getElementById(loadingId).remove();
+                addMessage("Error: Could not connect to the Python backend. Is server.py running?", 'error');
+            } finally {
+                setInputState(true);
+            }
+        });
+
+        function addMessage(text, type, isLoading = false) {
+            const div = document.createElement('div');
+            div.className = `message ${type}`;
+            div.id = 'msg-' + Date.now();
+            
+            const inner = document.createElement('div');
+            inner.className = 'message-inner';
+            
+            if (isLoading) {
+                inner.innerHTML = `<div class="typing-indicator"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>`;
+            } else {
+                inner.textContent = text;
+            }
+
+            div.appendChild(inner);
+            chatWindow.appendChild(div);
+            scrollToBottom();
+            return div.id;
+        }
+
+        async function openPDF(filename, page, folder) {
+            try {
+                const params = new URLSearchParams({
+                    file: filename,
+                    page: page
+                });
+                if (folder) params.append('folder', folder);
+                
+                const response = await fetch(`http://127.0.0.1:5000/open-pdf?${params}`);
+                const data = await response.json();
+                
+                if (!data.success) {
+                    alert('Could not open PDF: ' + (data.error || 'Unknown error'));
+                }
+            } catch (error) {
+                alert('Error opening PDF: ' + error.message);
+            }
+        }
+
+        function addBotResponse(data) {
+            const div = document.createElement('div');
+            div.className = 'message bot';
+            const inner = document.createElement('div');
+            inner.className = 'message-inner';
+
+            let htmlContent = '';
+            
+            // --- META HEADER (Folder + Badge) ---
+            htmlContent += `<div class="meta-header">`;
+
+            // 1. Folder Badge (New!)
+            if (data.folder) {
+                htmlContent += `<div class="context-badge">📂 ${data.folder}</div>`;
+            }
+
+            // 2. Reliability Badge
+            if (data.metrics) {
+                const score = data.metrics.score;
+                let colorClass = 'badge-high';
+                let label = 'High Trust';
+
+                if (score < 50) { 
+                    colorClass = 'badge-low'; 
+                    label = 'Low Trust'; 
+                } else if (score < 75) { 
+                    colorClass = 'badge-med'; 
+                    label = 'Medium Trust'; 
+                }
+                const tooltipText = `Faithfulness: ${data.metrics.faithfulness}% | Relevance: ${data.metrics.relevance}%`;
+                htmlContent += `
+                    <div class="quality-badge ${colorClass}" title="${tooltipText}">
+                        <span>🛡️ ${score}% ${label}</span>
+                    </div>`;
+            }
+            htmlContent += `</div>`; // End meta-header
+
+            // --- ANSWER ---
+            htmlContent += `<p>${data.answer.replace(/\n/g, '<br>')}</p>`;
+
+            // --- SUGGESTIONS ---
+            if (data.suggestions && data.suggestions.length > 0) {
+                htmlContent += `
+                    <div class="suggestions-container">
+                        <div class="suggestion-label">Did you mean specific technical terms?</div>`;
+                data.suggestions.forEach(item => {
+                    const querySafe = item.query.replace(/'/g, "\\'");
+                    htmlContent += `
+                        <button class="suggestion-chip" onclick="refineSearch('${querySafe}')">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                            ${item.label}
+                        </button>`;
+                });
+                htmlContent += `</div>`;
+            }
+
+            // --- SOURCES ---
+            if (data.sources && data.sources.length > 0) {
+                htmlContent += `<div class="sources-container"><div class="source-header">📚 Sources:</div>`;
+                data.sources.forEach(src => {
+                    htmlContent += `
+                    <div class="source-item">
+                        <span class="source-folder-tag">${src.folder}</span>
+                        <a href="#" class="source-link" onclick="openPDF('${src.file}', ${src.page}, '${src.folder}'); return false;">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                            ${src.file}
+                        </a>
+                        <span>(Page ${src.page})</span>
+                    </div>`;
+                });
+                htmlContent += `</div>`;
+            }
+
+            inner.innerHTML = htmlContent;
+            div.appendChild(inner);
+            chatWindow.appendChild(div);
+            scrollToBottom();
+        }
+
+        function refineSearch(newQuery) {
+            chatInput.value = newQuery;
+            const event = new Event('submit', { cancelable: true });
+            chatForm.dispatchEvent(event);
+        }
+
+        function setInputState(enabled) {
+            chatInput.disabled = !enabled;
+            sendButton.disabled = !enabled;
+            if (enabled) chatInput.focus();
+        }
+
+        function scrollToBottom() {
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+        }
+    </script>
+</body>
+</html>

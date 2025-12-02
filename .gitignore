@@ -1,0 +1,27 @@
+# Python / Virtual Environment
+__pycache__/
+*.pyc
+venv/
+env/
+.env
+
+# ChromaDB (Vector Database - DO NOT COMMIT THIS)
+chroma_db/
+
+# Local State / Tracking
+ingestion_history.json
+
+# OS Specific
+.DS_Store
+Thumbs.db
+
+# IDEs
+.vscode/
+.idea/
+
+# Optional: Ignore the manuals folder if they are proprietary or large
+Manuals/
+baseline/
+
+diagnostic.py
+DEVEL.txt
