@@ -87,9 +87,10 @@ The script automatically slices text (including tables) and saves embeddings to 
     python server.py
 
 #### Option B — Batch File (Windows)
-Double-click `Launch.bat` if you created one.
+Double-click `Launch.bat` 
 
-This opens a GUI where you can chat with your manuals.
+Both of these options will open a GUI-based Chatbot interface.
+Select the dropdown of the system you wish to enquire. 
 
 ---
 
@@ -115,8 +116,8 @@ This opens a GUI where you can chat with your manuals.
 - **Testing & Cleanup**  
   Remove retrieval metrics and improve test coverage.
 
-- **Develop own local LLM model**
-  Given the chance, create a bespoke model to handle YASKAWA semantic and syntax.
+- **Development of YASKAWA LLM model**  
+  Develop own bespoke LLM model that understands YASKAWA semantic and syntax.
 ---
 
 # Known Issues
